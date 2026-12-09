@@ -1,0 +1,8 @@
+{
+  "name": "AUTOCHRONICLE",
+  "description": "Global historical automobile price comparison, currency conversion, and inflation-adjusted analytics across countries and eras.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

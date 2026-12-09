@@ -1,0 +1,405 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ==================== PRIMITIVE HELPERS ====================
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'rajeevkumar3934i@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPriceType(val) {
+      return val is string && (val == 'ex_showroom' || val == 'on_road' || val == 'msrp_base');
+    }
+
+    function isValidDataQuality(val) {
+      return val is string && (val == 'actual_recorded' || val == 'estimate' || val == 'unavailable');
+    }
+
+    function isValidPublicVisibility(val) {
+      return val is string && val == 'public';
+    }
+
+    // ==================== ENTITY VALIDATION BLUEPRINTS ====================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role is string && (data.role == 'viewer' || data.role == 'admin')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCountry(data) {
+      return data.keys().hasAll(['code', 'name', 'currencyCode', 'currencySymbol', 'region', 'defaultPriceType', 'taxNote', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['code', 'name', 'currencyCode', 'currencySymbol', 'region', 'defaultPriceType', 'taxNote', 'visibility', 'createdAt', 'updatedAt'])
+        && data.code is string && data.code.size() >= 2 && data.code.size() <= 3 && data.code.matches('^[A-Z]{2,3}$')
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 80
+        && data.currencyCode is string && data.currencyCode.size() == 3 && data.currencyCode.matches('^[A-Z]{3}$')
+        && data.currencySymbol is string && data.currencySymbol.size() >= 1 && data.currencySymbol.size() <= 6
+        && data.region is string && data.region.size() >= 1 && data.region.size() <= 60
+        && isValidPriceType(data.defaultPriceType)
+        && data.taxNote is string && data.taxNote.size() >= 1 && data.taxNote.size() <= 300
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidManufacturer(data) {
+      return data.keys().hasAll(['name', 'countryOfOrigin', 'foundedYear', 'segment', 'description', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'countryOfOrigin', 'foundedYear', 'segment', 'description', 'visibility', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.countryOfOrigin is string && data.countryOfOrigin.size() >= 2 && data.countryOfOrigin.size() <= 80
+        && data.foundedYear is int && data.foundedYear >= 1880 && data.foundedYear <= 2035
+        && data.segment is string && (data.segment == 'Mass Market' || data.segment == 'Premium' || data.segment == 'Luxury' || data.segment == 'Electric')
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 400
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarModel(data) {
+      return data.keys().hasAll(['manufacturerId', 'name', 'bodyStyle', 'launchYear', 'imageKey', 'summary', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['manufacturerId', 'name', 'bodyStyle', 'launchYear', 'imageKey', 'summary', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.manufacturerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.bodyStyle is string && (data.bodyStyle == 'Sedan' || data.bodyStyle == 'SUV' || data.bodyStyle == 'Hatchback' || data.bodyStyle == 'Coupe' || data.bodyStyle == 'Pickup' || data.bodyStyle == 'Electric Fastback')
+        && data.launchYear is int && data.launchYear >= 1900 && data.launchYear <= 2035
+        && data.imageKey is string && (data.imageKey == 'executive' || data.imageKey == 'electric' || data.imageKey == 'suv' || data.imageKey == 'heritage' || data.imageKey == 'hero')
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 360
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCarVariant(data) {
+      return data.keys().hasAll(['manufacturerId', 'modelId', 'name', 'fuelType', 'transmission', 'engineSpec', 'modelYearStart', 'modelYearEnd', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['manufacturerId', 'modelId', 'name', 'fuelType', 'transmission', 'engineSpec', 'modelYearStart', 'modelYearEnd', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.manufacturerId)
+        && isValidId(data.modelId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.fuelType is string && (data.fuelType == 'Petrol' || data.fuelType == 'Diesel' || data.fuelType == 'Hybrid' || data.fuelType == 'Electric' || data.fuelType == 'CNG')
+        && data.transmission is string && data.transmission.size() >= 1 && data.transmission.size() <= 60
+        && data.engineSpec is string && data.engineSpec.size() >= 1 && data.engineSpec.size() <= 100
+        && data.modelYearStart is int && data.modelYearStart >= 1900 && data.modelYearStart <= 2035
+        && data.modelYearEnd is int && data.modelYearEnd >= data.modelYearStart && data.modelYearEnd <= 2035
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPriceRecord(data) {
+      return data.keys().hasAll(['manufacturerId', 'modelId', 'variantId', 'countryId', 'year', 'recordDate', 'priceAmount', 'currencyCode', 'priceType', 'dataQuality', 'verified', 'sourceId', 'notes', 'isDemoData', 'createdBy', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['manufacturerId', 'modelId', 'variantId', 'countryId', 'year', 'recordDate', 'priceAmount', 'currencyCode', 'priceType', 'dataQuality', 'verified', 'sourceId', 'notes', 'isDemoData', 'createdBy', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.manufacturerId)
+        && isValidId(data.modelId)
+        && isValidId(data.variantId)
+        && isValidId(data.countryId)
+        && data.year is int && data.year >= 1950 && data.year <= 2035
+        && data.recordDate is string && data.recordDate.size() == 10 && data.recordDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.priceAmount is number && data.priceAmount >= 0 && data.priceAmount <= 1000000000
+        && data.currencyCode is string && data.currencyCode.size() == 3 && data.currencyCode.matches('^[A-Z]{3}$')
+        && isValidPriceType(data.priceType)
+        && isValidDataQuality(data.dataQuality)
+        && data.verified is bool
+        && isValidId(data.sourceId)
+        && data.notes is string && data.notes.size() <= 400
+        && data.isDemoData is bool
+        && isValidId(data.createdBy)
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExchangeRate(data) {
+      return data.keys().hasAll(['year', 'currencyCode', 'unitsPerUsd', 'sourceId', 'dataQuality', 'isDemoData', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['year', 'currencyCode', 'unitsPerUsd', 'sourceId', 'dataQuality', 'isDemoData', 'visibility', 'createdAt', 'updatedAt'])
+        && data.year is int && data.year >= 1950 && data.year <= 2035
+        && data.currencyCode is string && data.currencyCode.size() == 3 && data.currencyCode.matches('^[A-Z]{3}$')
+        && data.unitsPerUsd is number && data.unitsPerUsd > 0 && data.unitsPerUsd <= 1000000
+        && isValidId(data.sourceId)
+        && data.dataQuality is string && (data.dataQuality == 'actual_recorded' || data.dataQuality == 'estimate')
+        && data.isDemoData is bool
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidInflationIndex(data) {
+      return data.keys().hasAll(['countryId', 'year', 'cpiValue', 'baseYear', 'sourceId', 'dataQuality', 'isDemoData', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['countryId', 'year', 'cpiValue', 'baseYear', 'sourceId', 'dataQuality', 'isDemoData', 'visibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.countryId)
+        && data.year is int && data.year >= 1950 && data.year <= 2035
+        && data.cpiValue is number && data.cpiValue > 0 && data.cpiValue <= 100000
+        && data.baseYear is int && data.baseYear >= 1950 && data.baseYear <= 2035
+        && isValidId(data.sourceId)
+        && data.dataQuality is string && (data.dataQuality == 'actual_recorded' || data.dataQuality == 'estimate')
+        && data.isDemoData is bool
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDataSource(data) {
+      return data.keys().hasAll(['name', 'url', 'publisher', 'category', 'reliabilityNote', 'visibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'url', 'publisher', 'category', 'reliabilityNote', 'visibility', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 140
+        && data.url is string && data.url.size() >= 8 && data.url.size() <= 400 && data.url.matches('^https?://.+$')
+        && data.publisher is string && data.publisher.size() >= 2 && data.publisher.size() <= 120
+        && data.category is string && (data.category == 'OEM Official' || data.category == 'Government Archive' || data.category == 'Central Bank FX' || data.category == 'Statistical Bureau CPI' || data.category == 'Automotive Press')
+        && data.reliabilityNote is string && data.reliabilityNote.size() >= 1 && data.reliabilityNote.size() <= 300
+        && isValidPublicVisibility(data.visibility)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // ==================== COLLECTION RULES (ALL 9 COLLECTIONS) ====================
+
+    // 1. USERS (Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin() && request.query.limit <= 100;
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && userId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'viewer' || isBootstrappedAdmin());
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])) ||
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt']))
+        );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // 2. COUNTRIES
+    match /countries/{countryId} {
+      allow get: if isValidId(countryId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(countryId)
+        && isValidCountry(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isEmailVerified()
+        && isValidId(countryId)
+        && isValidCountry(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'currencyCode', 'currencySymbol', 'region', 'defaultPriceType', 'taxNote', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(countryId) && isAdmin();
+    }
+
+    // 3. MANUFACTURERS
+    match /manufacturers/{manufacturerId} {
+      allow get: if isValidId(manufacturerId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(manufacturerId)
+        && isValidManufacturer(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isEmailVerified()
+        && isValidId(manufacturerId)
+        && isValidManufacturer(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'countryOfOrigin', 'foundedYear', 'segment', 'description', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(manufacturerId) && isAdmin();
+    }
+
+    // 4. CAR MODELS
+    match /car_models/{modelId} {
+      allow get: if isValidId(modelId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(modelId)
+        && isValidCarModel(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/manufacturers/$(incoming().manufacturerId));
+      allow update: if isEmailVerified()
+        && isValidId(modelId)
+        && isValidCarModel(incoming())
+        && incoming().manufacturerId == existing().manufacturerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'bodyStyle', 'launchYear', 'imageKey', 'summary', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(modelId) && isAdmin();
+    }
+
+    // 5. CAR VARIANTS
+    match /car_variants/{variantId} {
+      allow get: if isValidId(variantId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(variantId)
+        && isValidCarVariant(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/manufacturers/$(incoming().manufacturerId))
+        && existsAfter(/databases/$(database)/documents/car_models/$(incoming().modelId));
+      allow update: if isEmailVerified()
+        && isValidId(variantId)
+        && isValidCarVariant(incoming())
+        && incoming().manufacturerId == existing().manufacturerId
+        && incoming().modelId == existing().modelId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'fuelType', 'transmission', 'engineSpec', 'modelYearStart', 'modelYearEnd', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(variantId) && isAdmin();
+    }
+
+    // 6. PRICE RECORDS
+    match /price_records/{recordId} {
+      allow get: if isValidId(recordId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(recordId)
+        && isValidPriceRecord(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/manufacturers/$(incoming().manufacturerId))
+        && existsAfter(/databases/$(database)/documents/car_models/$(incoming().modelId))
+        && existsAfter(/databases/$(database)/documents/car_variants/$(incoming().variantId))
+        && existsAfter(/databases/$(database)/documents/countries/$(incoming().countryId))
+        && existsAfter(/databases/$(database)/documents/data_sources/$(incoming().sourceId));
+      allow update: if isEmailVerified()
+        && isValidId(recordId)
+        && isValidPriceRecord(incoming())
+        && incoming().manufacturerId == existing().manufacturerId
+        && incoming().modelId == existing().modelId
+        && incoming().variantId == existing().variantId
+        && incoming().countryId == existing().countryId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['verified', 'isDemoData', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['priceAmount', 'year', 'recordDate', 'currencyCode', 'priceType', 'dataQuality', 'verified', 'sourceId', 'notes', 'isDemoData', 'updatedAt'])
+        );
+      allow delete: if isValidId(recordId) && isAdmin();
+    }
+
+    // 7. EXCHANGE RATES
+    match /exchange_rates/{rateId} {
+      allow get: if isValidId(rateId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(rateId)
+        && isValidExchangeRate(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/data_sources/$(incoming().sourceId));
+      allow update: if isEmailVerified()
+        && isValidId(rateId)
+        && isValidExchangeRate(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['unitsPerUsd', 'sourceId', 'dataQuality', 'isDemoData', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(rateId) && isAdmin();
+    }
+
+    // 8. INFLATION INDICES
+    match /inflation_indices/{indexId} {
+      allow get: if isValidId(indexId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(indexId)
+        && isValidInflationIndex(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && existsAfter(/databases/$(database)/documents/countries/$(incoming().countryId))
+        && existsAfter(/databases/$(database)/documents/data_sources/$(incoming().sourceId));
+      allow update: if isEmailVerified()
+        && isValidId(indexId)
+        && isValidInflationIndex(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['cpiValue', 'baseYear', 'sourceId', 'dataQuality', 'isDemoData', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(indexId) && isAdmin();
+    }
+
+    // 9. DATA SOURCES
+    match /data_sources/{sourceId} {
+      allow get: if isValidId(sourceId) && (resource == null || existing().visibility == 'public');
+      allow list: if resource.data.visibility == 'public' && request.query.limit <= 200;
+      allow create: if isEmailVerified()
+        && isValidId(sourceId)
+        && isValidDataSource(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isEmailVerified()
+        && isValidId(sourceId)
+        && isValidDataSource(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'url', 'publisher', 'category', 'reliabilityNote', 'updatedAt'])
+        && isAdmin();
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+  }
+}

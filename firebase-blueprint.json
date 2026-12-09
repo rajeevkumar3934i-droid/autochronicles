@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated user profile with isolated PII and role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "role": { "type": "string", "enum": ["viewer", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "Country": {
+      "title": "Country",
+      "description": "Country market metadata, currency code, and automotive pricing convention.",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "minLength": 2, "maxLength": 3, "pattern": "^[A-Z]{2,3}$" },
+        "name": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "currencyCode": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "currencySymbol": { "type": "string", "minLength": 1, "maxLength": 6 },
+        "region": { "type": "string", "maxLength": 60 },
+        "defaultPriceType": { "type": "string", "enum": ["ex_showroom", "on_road", "msrp_base"] },
+        "taxNote": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["code", "name", "currencyCode", "currencySymbol", "region", "defaultPriceType", "taxNote", "visibility", "createdAt", "updatedAt"]
+    },
+    "Manufacturer": {
+      "title": "Manufacturer",
+      "description": "Global automobile manufacturer record.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "countryOfOrigin": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "foundedYear": { "type": "integer" },
+        "segment": { "type": "string", "enum": ["Mass Market", "Premium", "Luxury", "Electric"] },
+        "description": { "type": "string", "maxLength": 400 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "countryOfOrigin", "foundedYear", "segment", "description", "visibility", "createdAt", "updatedAt"]
+    },
+    "CarModel": {
+      "title": "CarModel",
+      "description": "Automobile model line under a specific manufacturer.",
+      "type": "object",
+      "properties": {
+        "manufacturerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "bodyStyle": { "type": "string", "enum": ["Sedan", "SUV", "Hatchback", "Coupe", "Pickup", "Electric Fastback"] },
+        "launchYear": { "type": "integer" },
+        "imageKey": { "type": "string", "enum": ["executive", "electric", "suv", "heritage", "hero"] },
+        "summary": { "type": "string", "maxLength": 360 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["manufacturerId", "name", "bodyStyle", "launchYear", "imageKey", "summary", "visibility", "createdAt", "updatedAt"]
+    },
+    "CarVariant": {
+      "title": "CarVariant",
+      "description": "Specific trim, powertrain, and era variant of a car model.",
+      "type": "object",
+      "properties": {
+        "manufacturerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "modelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "fuelType": { "type": "string", "enum": ["Petrol", "Diesel", "Hybrid", "Electric", "CNG"] },
+        "transmission": { "type": "string", "maxLength": 60 },
+        "engineSpec": { "type": "string", "maxLength": 100 },
+        "modelYearStart": { "type": "integer" },
+        "modelYearEnd": { "type": "integer" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["manufacturerId", "modelId", "name", "fuelType", "transmission", "engineSpec", "modelYearStart", "modelYearEnd", "visibility", "createdAt", "updatedAt"]
+    },
+    "PriceRecord": {
+      "title": "PriceRecord",
+      "description": "Recorded or estimated historical automobile price in a country's local currency with source attribution.",
+      "type": "object",
+      "properties": {
+        "manufacturerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "modelId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "variantId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "countryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "integer" },
+        "recordDate": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "priceAmount": { "type": "number" },
+        "currencyCode": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "priceType": { "type": "string", "enum": ["ex_showroom", "on_road", "msrp_base"] },
+        "dataQuality": { "type": "string", "enum": ["actual_recorded", "estimate", "unavailable"] },
+        "verified": { "type": "boolean" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notes": { "type": "string", "maxLength": 400 },
+        "isDemoData": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["manufacturerId", "modelId", "variantId", "countryId", "year", "recordDate", "priceAmount", "currencyCode", "priceType", "dataQuality", "verified", "sourceId", "notes", "isDemoData", "createdBy", "visibility", "createdAt", "updatedAt"]
+    },
+    "ExchangeRate": {
+      "title": "ExchangeRate",
+      "description": "Era-specific annual average foreign exchange rate relative to USD for historical conversion.",
+      "type": "object",
+      "properties": {
+        "year": { "type": "integer" },
+        "currencyCode": { "type": "string", "minLength": 3, "maxLength": 3, "pattern": "^[A-Z]{3}$" },
+        "unitsPerUsd": { "type": "number" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataQuality": { "type": "string", "enum": ["actual_recorded", "estimate"] },
+        "isDemoData": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["year", "currencyCode", "unitsPerUsd", "sourceId", "dataQuality", "isDemoData", "visibility", "createdAt", "updatedAt"]
+    },
+    "InflationIndex": {
+      "title": "InflationIndex",
+      "description": "Country Consumer Price Index (CPI) annual index value for inflation-adjusted real price calculations.",
+      "type": "object",
+      "properties": {
+        "countryId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "year": { "type": "integer" },
+        "cpiValue": { "type": "number" },
+        "baseYear": { "type": "integer" },
+        "sourceId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "dataQuality": { "type": "string", "enum": ["actual_recorded", "estimate"] },
+        "isDemoData": { "type": "boolean" },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["countryId", "year", "cpiValue", "baseYear", "sourceId", "dataQuality", "isDemoData", "visibility", "createdAt", "updatedAt"]
+    },
+    "DataSource": {
+      "title": "DataSource",
+      "description": "Verifiable reference publication, OEM press release, or economic database source.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "url": { "type": "string", "minLength": 8, "maxLength": 400, "pattern": "^https?://.+$" },
+        "publisher": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "category": { "type": "string", "enum": ["OEM Official", "Government Archive", "Central Bank FX", "Statistical Bureau CPI", "Automotive Press"] },
+        "reliabilityNote": { "type": "string", "maxLength": 300 },
+        "visibility": { "type": "string", "enum": ["public"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "url", "publisher", "category", "reliabilityNote", "visibility", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "Private user account profiles with role assignments (strictly owner or admin readable)."
+    },
+    "/countries/{countryId}": {
+      "schema": { "$ref": "#/entities/Country" },
+      "description": "Public country directory and automotive pricing taxonomy."
+    },
+    "/manufacturers/{manufacturerId}": {
+      "schema": { "$ref": "#/entities/Manufacturer" },
+      "description": "Global automobile manufacturers catalogue."
+    },
+    "/car_models/{modelId}": {
+      "schema": { "$ref": "#/entities/CarModel" },
+      "description": "Automobile model catalogue linked to manufacturers."
+    },
+    "/car_variants/{variantId}": {
+      "schema": { "$ref": "#/entities/CarVariant" },
+      "description": "Trim and powertrain variants linked to car models."
+    },
+    "/price_records/{recordId}": {
+      "schema": { "$ref": "#/entities/PriceRecord" },
+      "description": "Historical and current automobile price records with country, currency, price type, and source provenance."
+    },
+    "/exchange_rates/{rateId}": {
+      "schema": { "$ref": "#/entities/ExchangeRate" },
+      "description": "Historical annual exchange rates used strictly for era-matched currency conversions."
+    },
+    "/inflation_indices/{indexId}": {
+      "schema": { "$ref": "#/entities/InflationIndex" },
+      "description": "Country-level annual CPI indices for nominal-to-real inflation analysis."
+    },
+    "/data_sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/DataSource" },
+      "description": "Attribution sources and archival URLs backing price, FX, and CPI records."
+    }
+  }
+}
