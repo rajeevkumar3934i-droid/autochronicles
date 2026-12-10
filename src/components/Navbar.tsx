@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Menu, X } from 'lucide-react';
 import { PageId } from '../types/autochronicle';
 import { useData } from '../context/DataContext';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface NavbarProps {
   currentPage: PageId;
@@ -114,6 +115,9 @@ export const Navbar: React.FC<NavbarProps> = ({ currentPage, onNavigate }) => {
               {item.label}
             </button>
           ))}
+          <div className="pt-2 px-3">
+            <PWAInstallButton variant="inline" />
+          </div>
         </div>
       )}
     </header>

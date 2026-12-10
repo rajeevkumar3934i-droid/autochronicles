@@ -3,6 +3,8 @@ import { motion } from 'motion/react';
 import { DataProvider, useData } from './context/DataContext';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Navbar } from './components/Navbar';
+import { PWAInstallButton } from './components/PWAInstallButton';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import { HomeNavigationSelection, HomePage } from './pages/HomePage';
 import { ComparePage } from './pages/ComparePage';
 import { HistoryPage } from './pages/HistoryPage';
@@ -129,9 +131,13 @@ const AppShell: React.FC = () => {
             >
               Admin
             </button>
+            <PWAInstallButton variant="inline" />
           </div>
         </div>
       </footer>
+
+      <PWAInstallButton variant="floating" />
+      <OfflineIndicator />
     </div>
   );
 };
